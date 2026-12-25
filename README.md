@@ -7,7 +7,7 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-forevercard--anniversary-ec4899?style=for-the-badge)](https://forevercard-anniversary.vercel.app/)
 [![Vibe Coded](https://img.shields.io/badge/Vibe%20Coded-Google%20AI%20Studio%20%2B%20Gemini-4285F4?style=for-the-badge)](https://ai.studio)
 
-**[Features](#features)** · **[Tech Stack](#tech-stack)** · **[Getting Started](#getting-started)** · **[Project Structure](#project-structure)** · **[How It Works](#how-it-works)** · **[Personalization](#personalization)** · **[Known Gaps](#known-gaps)**
+**[Features](#features)** · **[Architecture & Flow](#how-it-works)** · **[Tech Stack](#tech-stack)** · **[Getting Started](#getting-started)** · **[Project Structure](#project-structure)** · **[Personalization](#personalization)** · **[Known Gaps](#known-gaps)**
 
 </div>
 
@@ -59,7 +59,7 @@ A discreet progress bar of dots at the top of the screen shows which of the five
 | **Icons** | [`lucide-react`](https://lucide.dev/) |
 | **Audio Synthesis** | Native **Web Audio API** (hand-written chord-progression synth and sound effects) |
 | **Camera Access** | Native **`getUserMedia`** for live in-browser selfie capture |
-| **Image Export** | [`html-to-image`](https://www.npmjs.com/package/html-to-image) with an [`html2canvas`](https://html2canvas.hertzen.com/) fallback, used for both the letter export and the photo collage |
+| **Image Export** | Native **Canvas 2D API** (`collageGenerator.ts`) for the photo collage; [`html-to-image`](https://www.npmjs.com/package/html-to-image) with an [`html2canvas`](https://html2canvas.hertzen.com/) fallback (`DownloadLetterModal.tsx`) for the keepsake letter |
 | **Server (dev/local only)** | Express, used by the Vite dev tooling, the deployed app is a static, client-side bundle |
 | **Hosting** | [Vercel](https://vercel.com/) |
 | **Development Environment** | [Google AI Studio](https://ai.studio) (Build mode, powered by Gemini) |
@@ -145,20 +145,95 @@ forevercard-anniversary/
 
 ## How It Works
 
+### Component & Interactive State Flow
+
+```mermaid
+flowchart TB
+    App["App.tsx<br/>currentStep · cardData State"]
+    Ambient["BackgroundParticles + CursorSparkles<br/>Ambient Visual Layers"]
+    Easter["EasterEggHearts<br/>Top-Left Heart Burst"]
+    AudioBtn["AudioToggle<br/>Mute / Unmute Music"]
+    Cover["ScreenCover.tsx<br/>Step 1 · Opening Card"]
+    Question["ScreenQuestion.tsx<br/>Step 2 · Dodging No (90px)"]
+    Gallery["ScreenGallery.tsx<br/>Step 3 · Timeline, Lightbox & Edit"]
+    Selfie["AnniversarySelfieModal.tsx<br/>getUserMedia & 5 Filters"]
+    Collage["collageGenerator.ts<br/>Canvas 2D Collage Export"]
+    Quiz["ScreenQuiz.tsx<br/>Step 4 · IF-ELSE Banter Quiz"]
+    Letter["ScreenLetter.tsx<br/>Step 5 · Gradual Reveal & Themes"]
+    Balloons["FloatingBalloons.tsx<br/>Post-Reveal Balloons"]
+    ExportModal["DownloadLetterModal.tsx<br/>4 Papers · 6 Fonts · PNG Export"]
+    Synth["utils/audio.ts<br/>Web Audio API Synth & SFX"]
+
+    App --> Ambient
+    App --> Easter
+    App --> AudioBtn
+    App --> Cover
+    App --> Question
+    App --> Gallery
+    App --> Quiz
+    App --> Letter
+
+    Cover -->|"onOpen"| App
+    Question -->|"onAnswerYes"| App
+    Gallery -->|"onAddPhoto / onUpdateCaption"| App
+    Gallery -->|"onContinue"| App
+    Gallery --> Selfie
+    Gallery --> Collage
+    Quiz -->|"onFinishQuiz"| App
+    Letter -->|"onReplay"| App
+    Letter --> Balloons
+    Letter --> ExportModal
+
+    AudioBtn --> Synth
+    App --> Synth
+```
+
+### Five-Screen Celebration & Audio Lifecycle
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant App as App.tsx
+    participant Screens as 5-Step Screens
+    participant Audio as utils/audio.ts (Web Audio)
+    participant Export as Canvas / html-to-image
+
+    User->>Screens: Open ScreenCover & tap CTA
+    Screens->>App: onOpen()
+    App->>Audio: Resume AudioContext & start looping chord progression
+    App->>Screens: AnimatePresence → ScreenQuestion
+    User->>Screens: Move near or tap "No" (< 90px)
+    Screens->>Audio: playDodgeSqueak() & reposition fixed button
+    User->>Screens: Tap "Yes"
+    Screens->>Audio: playYesCelebration() & transition whoosh
+    App->>Screens: AnimatePresence → ScreenGallery
+    opt Capture Selfie or Download Collage
+        User->>Screens: Open AnniversarySelfieModal (getUserMedia)
+        Screens->>App: onAddPhoto(newPhoto)
+        User->>Export: generateCollageBlob() via HTML5 Canvas 2D
+        Export-->>User: Download polaroid collage PNG
+    end
+    App->>Screens: AnimatePresence → ScreenQuiz (IF-ELSE banter)
+    User->>Screens: Solve milestone questions → ScreenLetter
+    Screens->>Audio: playConfettiPop() on final paragraph reveal
+    User->>Export: DownloadLetterModal (toPng → html2canvas fallback)
+    Export-->>User: Download keepsake letter PNG
+```
+
 ### Screen Flow
-`App.tsx` holds a single piece of state, `currentStep`, driving which of the five screens is rendered (`cover → question → gallery → quiz → letter`), transitioned with `motion`'s `AnimatePresence`. A small dot-based progress indicator at the top reflects the current position in that sequence. Gallery edits (adding a new selfie, editing a caption) are lifted into a shared `cardData` state in `App.tsx`, so changes made in the Gallery screen are available to any other screen that reads from the same data.
+`App.tsx` holds two pieces of shared state: `currentStep` driving which of the five screens renders (`cover → question → gallery → quiz → letter`) wrapped in `motion`'s `AnimatePresence` (`mode="wait"`), and `cardData` initialized from `INITIAL_CARD_DATA`. A discreet dot-based progress indicator at the top reflects the current position in that sequence. Gallery edits (appending a newly captured selfie via `onAddPhoto` or editing a polaroid caption via `onUpdateCaption`) update the shared `cardData` state in `App.tsx`, while `ScreenGallery.tsx` also keeps a synced local mirror for inline editing inside both the polaroid grid and the expanded lightbox modal.
 
 ### The Dodging "No" Button
-`ScreenQuestion.tsx` tracks cursor and touch proximity to the "No" button and repositions it to a new coordinate, with a smooth transition, whenever the pointer gets close, while also cycling through a list of teasing subtitle messages each time. The "Yes" button remains static and is the only way to proceed.
+`ScreenQuestion.tsx` registers a window-wide `mousemove` listener that measures distance to the "No" button center (`Math.hypot`). Whenever the pointer comes within `90px`—or when a mobile user taps it—the button switches to `position: fixed` (`z-index: 9999`) so it can jump freely across the entire viewport while playing `playDodgeSqueak()` and cycling through `questionNoTexts`. Each dodge also slightly scales up the static "Yes" button (capped at `+35%`), making "Yes" the only clickable path forward.
 
 ### Live Selfie Capture
-`AnniversarySelfieModal.tsx` requests camera access via `navigator.mediaDevices.getUserMedia`, streams the live feed into a `<video>` element, and captures a frame onto a `<canvas>` when the user takes the photo. One of five CSS filter presets can then be applied before the photo is added to the shared gallery state.
+`AnniversarySelfieModal.tsx` requests camera access via `navigator.mediaDevices.getUserMedia`, streams the live feed into a `<video>` element (supporting front/rear camera switching and an optional 3-second countdown), and draws a captured frame onto a `<canvas>` (mirroring horizontally when `facingMode === 'user'`). Users can apply one of five CSS filter presets (`Natural`, `Vintage Warm`, `Romantic Rose`, `Classic B&W`, `Golden Sepia`) before appending the new `PhotoItem` to the shared gallery state.
 
 ### Collage and Letter Export
-Both `utils/collageGenerator.ts` (for the photo collage) and `DownloadLetterModal.tsx` (for the letter) render their target content onto an off-screen element, convert it to an image with `html-to-image`, and fall back to `html2canvas` if that conversion fails, before triggering a direct file download in the browser. No server round trip is involved in either export.
+The two download flows deliberately use different client-side rendering paths: `utils/collageGenerator.ts` renders the multi-photo polaroid scrapbook collage directly onto an offscreen **HTML5 Canvas 2D** context (`1440px` wide with `drawImageCover`, `wrapText`, and CORS fallback loading), whereas `DownloadLetterModal.tsx` captures a styled DOM letter sheet using **`html-to-image` (`toPng`)** and automatically falls back to **`html2canvas`** if the first method fails. While the live letter screen lets you switch between 3 stationery themes (`PAPER_THEMES.slice(0, 3)`), the download studio exposes all 4 themes (including `Celestial Midnight`) and 6 handwriting/serif fonts. Neither export requires a server round trip.
 
 ### Ambient Music Without an External API
-`utils/audio.ts` defines a small hand-written synthesizer, a six-chord romantic progression is played back on a loop through chained `OscillatorNode` and `GainNode` graphs, alongside separate short sound effects (button clicks, transition whooshes, a "yes" celebration chime), all controllable through a single mute toggle.
+`utils/audio.ts` defines a self-contained Web Audio API synthesizer (`RomanticAudioManager`): a six-chord romantic progression (`Cmaj9 → Am9 → Fmaj7 → Gsus4/G → Em7 → Fadd9`) plays on a looping arpeggio through detuned triangle/sine `OscillatorNode` pairs and a lowpass `BiquadFilterNode`, starting safely after the recipient's first click on the Cover screen to respect browser autoplay policies. Separate short sound effects cover button taps, screen transition whooshes, dodge squeaks, quiz correct/wrong cues, easter egg chimes, and intense confetti rainfall, all controllable through the floating mute toggle.
 
 ---
 
