@@ -7,7 +7,17 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-forevercard--anniversary-ec4899?style=for-the-badge)](https://forevercard-anniversary.vercel.app/)
 [![Vibe Coded](https://img.shields.io/badge/Vibe%20Coded-Google%20AI%20Studio%20%2B%20Gemini-4285F4?style=for-the-badge)](https://ai.studio)
 
-**[Features](#features)** · **[Architecture & Flow](#how-it-works)** · **[Tech Stack](#tech-stack)** · **[Getting Started](#getting-started)** · **[Project Structure](#project-structure)** · **[Personalization](#personalization)** · **[Known Gaps](#known-gaps)**
+<br />
+
+<img src="img/01-cover-desktop.png" alt="ForeverCard opening cover screen with romantic wax seal envelope and CTA" width="860" />
+
+<br />
+
+<sub>Opening cover screen (<code>2400×1500</code> Retina HD): animated heart envelope, dot progress bar, ambient floating hearts, and audio toggle.</sub>
+
+<br /><br />
+
+**[Features](#features)** · **[Screenshots](#screenshots)** · **[Architecture & Flow](#how-it-works)** · **[Tech Stack](#tech-stack)** · **[Getting Started](#getting-started)** · **[Project Structure](#project-structure)** · **[Personalization](#personalization)** · **[Known Gaps](#known-gaps)**
 
 </div>
 
@@ -43,6 +53,15 @@ A discreet progress bar of dots at the top of the screen shows which of the five
 - **Hidden heart easter egg**, an `EasterEggHearts` element in the corner of the screen triggers a burst of floating hearts when interacted with, as a small hidden delight.
 - **Editable captions**, individual photo captions in the gallery can be edited directly in place, not just viewed.
 - **Persistent audio control**, a floating toggle lets the visitor turn the background music on or off at any point without interrupting the current screen.
+
+---
+
+## Screenshots
+
+| Playful Question (Dodging "No") | Memory Gallery & Timeline | Love Quiz |
+|:---:|:---:|:---:|
+| ![ForeverCard playful question screen with dodging No button](img/02-question-screen.png) | ![ForeverCard polaroid memory gallery and 1-year milestone timeline](img/03-memory-gallery.png) | ![ForeverCard playful anniversary quiz screen](img/04-love-quiz.png) |
+| The "No" button escapes across the viewport whenever the cursor approaches within `90px`, nudging the recipient toward "Yes". | Polaroid photo grid with milestone filtering, inline caption editing, live selfie camera, and Canvas collage export. | Milestone trivia with playful banter feedback until the true memory is selected. |
 
 ---
 
